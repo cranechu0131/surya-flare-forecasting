@@ -1,0 +1,56 @@
+# SuryaBench Solar Flare Forecasting Configuration
+# 为 2×RTX3090 (24GB) 优化
+
+data:
+  data_root: ./data
+  train_csv: ./data/processed/train.csv
+  val_csv: ./data/processed/val.csv
+  test_csv: ./data/processed/test.csv
+  resolution: 1024           
+  num_channels: 3
+  normalization: zscore         # 减小缓存
+  subset_fraction: 1       # 改成 3
+   # [ 'aia94', 'aia131', 'aia171', 'aia193', 'aia211', 'aia304', 'aia335', 'aia1600', 'hmi_bx', 'hmi_by', 'hmi_bz', 'hmi_blos', 'hmi_vlos']
+  selected_channels:  ['aia94', 'aia131', 'aia171', 'aia193', 'aia211', 'aia304', 'aia335', 'aia1600', 'hmi_bx', 'hmi_by', 'hmi_bz', 'hmi_v', 'hmi_m']
+  normalization: minmax        # minmax/standard
+  cache_size: 5000
+  num_workers: 2
+   # 用 50% 数据快速测试
+
+training:
+  loss_type: 'focal'
+  focal_alpha: 0.75  # 提高到 0.75，给正类更多权重
+  focal_gamma: 2.0   # 提高到 3，更关注难样本
+  batch_size: 32             
+  num_epochs: 30
+  learning_rate: 0.0001  
+  weight_decay: 1e-5
+  num_workers: 0
+  pin_memory:  true    
+  prefetch_factor: null
+  gradient_accumulation_steps: 8
+  mixed_precision: true
+  use_amp: true
+
+model:
+  name: alexnet             # 用小模型
+  pretrained: false
+  num_classes: 2
+
+optimizer:
+  name: adamw
+  betas: [0.9, 0.999]
+  eps: 1e-8
+
+scheduler:
+  name: cosine
+  warmup_epochs: 2
+
+device:
+  cuda: true
+  device_id: 0
+
+logging:
+  log_interval: 10
+  save_interval: 5
+  checkpoint_dir: ./checkpoints

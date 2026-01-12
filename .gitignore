@@ -1,0 +1,10 @@
+# Ignore checkpoints directory
+checkpoints/
+
+# Ignore __pycache__ directories
+__pycache__/
+*/__pycache__/
+*/*/__pycache__/
+
+# Ignore 2012 data directory
+data/2012/

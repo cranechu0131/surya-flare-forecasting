@@ -1,0 +1,16 @@
+
+torch
+torchvision
+numpy
+pandas
+scipy
+scikit-learn
+opencv-python
+netCDF4
+xarray
+pyyaml
+tqdm
+matplotlib
+seaborn
+tensorboard
+boto3
