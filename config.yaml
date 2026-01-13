@@ -19,10 +19,10 @@ data:
 
 training:
   loss_type: 'focal'
-  focal_alpha: 0.75  # 提高到 0.75，给正类更多权重
+  focal_alpha: 0.825  # 提高到 0.75，给正类更多权重
   focal_gamma: 2.0   # 提高到 3，更关注难样本
   batch_size: 32             
-  num_epochs: 30
+  num_epochs: 60
   learning_rate: 0.0001  
   weight_decay: 1e-5
   num_workers: 0
@@ -33,7 +33,7 @@ training:
   use_amp: true
 
 model:
-  name: alexnet             # 用小模型
+  name: resnet18             # 用小模型
   pretrained: false
   num_classes: 2
 
