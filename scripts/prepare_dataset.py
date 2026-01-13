@@ -143,7 +143,7 @@ def create_labels(files_df, flare_df, forecast_hours=24, threshold_class='M1.0')
     return labels_df
 
 
-def split_dataset(labels_df, train_end='2012-04-30', val_end='2012-05-31'):
+def split_dataset(labels_df, train_end='2012-08-30', val_end='2012-09-31'):
     """
     Split dataset into train/val/test by date
     
@@ -231,9 +231,9 @@ if __name__ == '__main__':
                         help='Output directory for train/val/test CSVs')
     
     # Dataset split parameters
-    parser.add_argument('--train-end', type=str, default='2012-04-30',
+    parser.add_argument('--train-end', type=str, default='2012-08-31',
                         help='End date for training set (YYYY-MM-DD)')
-    parser.add_argument('--val-end', type=str, default='2012-05-31',
+    parser.add_argument('--val-end', type=str, default='2012-09-30',
                         help='End date for validation set (YYYY-MM-DD)')
     
     # Labeling parameters
