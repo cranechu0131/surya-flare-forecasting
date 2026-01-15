@@ -1,6 +1,7 @@
 """
-Training script for solar flare forecasting with class imbalance handling
-Supports AlexNet, ResNet18, ResNet34, ResNet50
+Training script for solar flare forecasting with ALL baseline models (2024-2025)
+Supports: AlexNet, ResNet (18/34/50), EfficientNet (B0/B3/B5/B7), 
+DenseNet (121/161/201), MobileNetV3, ViT, Swin Transformer, CNN-ViT Hybrid
 """
 
 import os
@@ -8,16 +9,46 @@ import argparse
 import yaml
 import logging
 from pathlib import Path
+from typing import Optional
+
 import numpy as np
 import torch
+import torch.nn as nn
 from torch.optim import AdamW
 from torch.optim.lr_scheduler import CosineAnnealingLR
 from torch.utils.data import DataLoader
 import pandas as pd
 
-from data.dataset import SolarFlareDataset
+# ============================================================================
+# Model imports (legacy models)
+# ============================================================================
 from models.alexnet import AlexNet
 from models.resnet import ResNet18, ResNet34, ResNet50
+
+# ============================================================================
+# Model imports (2024-2025 new baselines)
+# ============================================================================
+from models import (
+    # EfficientNet
+    EfficientNetB0, EfficientNetB3, EfficientNetB5, EfficientNetB7,
+    # DenseNet
+    DenseNet121, DenseNet161, DenseNet201,
+    # MobileNet V3
+    MobileNetV3Large, MobileNetV3Small,
+    # Vision Transformer
+    ViTB16, ViTL16,
+    # Swin Transformer
+    SwinTransformerT, SwinTransformerS, SwinTransformerB,
+    # CNN-ViT Hybrid (SOTA)
+    CNNViTHybrid,
+    # Ensemble
+    EnsembleClassifier,
+)
+
+# ============================================================================
+# Training utilities
+# ============================================================================
+from data.dataset import SolarFlareDataset
 from training.trainer import FlareForecastingTrainer
 from training.loss import FlareLoss, BalancedLoss, FocalLoss
 from training.metrics import FlareMetrics
@@ -28,7 +59,6 @@ logger = logging.getLogger(__name__)
 
 class AttrDict(dict):
     """Dictionary with attribute access"""
-
     def __getattr__(self, name):
         return self[name]
 
@@ -52,7 +82,7 @@ def load_config(config_path):
 
 def create_dataloaders(config):
     """Create train, validation, and test dataloaders"""
-
+    
     # Load datasets
     train_dataset = SolarFlareDataset(
         data_dir=config["data"]["data_root"],
@@ -114,21 +144,27 @@ def create_dataloaders(config):
 
 
 def create_model(config):
-    """Create model with dynamic input channels"""
-
+    """
+    Create model with dynamic input channels
+    Supports 20+ models including legacy and 2024-2025 SOTA architectures
+    """
+    
     # Calculate actual input channels
     selected_channels = config["data"].get("selected_channels", None)
     if selected_channels:
         in_channels = len(selected_channels)
     else:
         in_channels = config["data"]["num_channels"]
-
+    
     logger.info(f"Creating model with in_channels={in_channels}")
 
     # Select model based on config
     model_name = config["model"].get("name", "resnet18").lower()
     logger.info(f"Model name: {model_name}")
 
+    # ========================================================================
+    # LEGACY MODELS (4)
+    # ========================================================================
     if model_name == "alexnet":
         model = AlexNet(
             num_classes=config["model"]["num_classes"],
@@ -167,11 +203,167 @@ def create_model(config):
         )
         logger.info(f"Created ResNet50 with pretrained={config['model'].get('pretrained', False)}")
 
-    else:
-        raise ValueError(
-            f"Unknown model: {model_name}. "
-            f"Supported models: alexnet, resnet18, resnet34, resnet50"
+    # ========================================================================
+    # EFFICIENTNET SERIES (推荐 ⭐⭐⭐⭐⭐)
+    # ========================================================================
+    elif model_name == "efficientnet_b0" or model_name == "efficientnetb0":
+        model = EfficientNetB0(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.3),
         )
+        logger.info(f"Created EfficientNetB0")
+
+    elif model_name == "efficientnet_b3" or model_name == "efficientnetb3":
+        model = EfficientNetB3(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.3),
+        )
+        logger.info(f"Created EfficientNetB3")
+
+    elif model_name == "efficientnet_b5" or model_name == "efficientnetb5":
+        model = EfficientNetB5(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.3),
+        )
+        logger.info(f"Created EfficientNetB5")
+
+    elif model_name == "efficientnet_b7" or model_name == "efficientnetb7":
+        model = EfficientNetB7(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.3),
+        )
+        logger.info(f"Created EfficientNetB7")
+
+    # ========================================================================
+    # DENSENET SERIES (推荐 ⭐⭐⭐⭐)
+    # ========================================================================
+    elif model_name == "densenet121" or model_name == "densenet_121":
+        model = DenseNet121(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.5),
+        )
+        logger.info(f"Created DenseNet121")
+
+    elif model_name == "densenet161" or model_name == "densenet_161":
+        model = DenseNet161(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.5),
+        )
+        logger.info(f"Created DenseNet161")
+
+    elif model_name == "densenet201" or model_name == "densenet_201":
+        model = DenseNet201(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.5),
+        )
+        logger.info(f"Created DenseNet201")
+
+    # ========================================================================
+    # MOBILENET V3 (轻量级推理 ⭐⭐⭐⭐)
+    # ========================================================================
+    elif model_name == "mobilenet_v3_small" or model_name == "mobilenetv3small":
+        model = MobileNetV3Small(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.2),
+        )
+        logger.info(f"Created MobileNetV3Small")
+
+    elif model_name == "mobilenet_v3_large" or model_name == "mobilenetv3large":
+        model = MobileNetV3Large(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.2),
+        )
+        logger.info(f"Created MobileNetV3Large")
+
+    # ========================================================================
+    # VISION TRANSFORMER (SOTA ⭐⭐⭐⭐⭐)
+    # ========================================================================
+    elif model_name == "vit_b16" or model_name == "vitb16":
+        model = ViTB16(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.1),
+        )
+        logger.info(f"Created ViT-B16")
+
+    elif model_name == "vit_l16" or model_name == "vitl16":
+        model = ViTL16(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.1),
+        )
+        logger.info(f"Created ViT-L16")
+
+    # ========================================================================
+    # SWIN TRANSFORMER (分层多尺度 ⭐⭐⭐⭐)
+    # ========================================================================
+    elif model_name == "swin_t" or model_name == "swintransformert":
+        model = SwinTransformerT(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.1),
+        )
+        logger.info(f"Created Swin Transformer-T")
+
+    elif model_name == "swin_s" or model_name == "swintransformers":
+        model = SwinTransformerS(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.1),
+        )
+        logger.info(f"Created Swin Transformer-S")
+
+    elif model_name == "swin_b" or model_name == "swintransformerb":
+        model = SwinTransformerB(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            dropout=config["model"].get("dropout", 0.1),
+        )
+        logger.info(f"Created Swin Transformer-B")
+
+    # ========================================================================
+    # CNN-ViT HYBRID (SOTA 2024 ⭐⭐⭐⭐⭐)
+    # ========================================================================
+    elif model_name == "cnn_vit" or model_name == "cnnvit" or model_name == "cnn_vit_hybrid":
+        model = CNNViTHybrid(
+            num_classes=config["model"]["num_classes"],
+            in_channels=in_channels,
+            pretrained=config["model"].get("pretrained", True),
+            fusion_method=config["model"].get("fusion_method", "concat"),
+        )
+        logger.info(f"Created CNN-ViT Hybrid (SOTA)")
+
+    else:
+        supported_models = (
+            "alexnet, resnet18, resnet34, resnet50, "
+            "efficientnet_b0/b3/b5/b7, densenet121/161/201, "
+            "mobilenet_v3_small/large, vit_b16/l16, "
+            "swin_t/s/b, cnn_vit_hybrid"
+        )
+        raise ValueError(f"Unknown model: {model_name}. Supported: {supported_models}")
 
     return model
 
@@ -215,19 +407,14 @@ def create_loss_fn(config):
         logger.info(f"Using BalancedLoss (pos_weight={pos_weight})")
 
     elif loss_type == "focal":
-        alpha=config.get("training", {}).get("focal_alpha", 0.25)
-        gamma=config.get("training", {}).get("focal_gamma", 2.0)
+        alpha = config.get("training", {}).get("focal_alpha", 0.25)
+        gamma = config.get("training", {}).get("focal_gamma", 2.0)
         # Pure focal loss
-        loss_fn = FocalLoss(
-            alpha=config.get("training", {}).get("focal_alpha", 0.25),
-            gamma=config.get("training", {}).get("focal_gamma", 2.0),
-        )
+        loss_fn = FocalLoss(alpha=alpha, gamma=gamma)
         logger.info(f"Using FocalLoss (alpha={alpha}, gamma={gamma})")
 
     else:
         # Default CE
-        import torch.nn as nn
-
         loss_fn = nn.CrossEntropyLoss()
         logger.info("Using standard CrossEntropyLoss")
 
@@ -236,6 +423,7 @@ def create_loss_fn(config):
 
 def main(args):
     """Main training function"""
+    
     # Load configuration
     config = load_config(args.config)
     print(config)
@@ -247,6 +435,8 @@ def main(args):
         config["data"]["resolution"] = args.resolution
     if args.num_epochs:
         config["training"]["num_epochs"] = args.num_epochs
+    if args.model:
+        config["model"]["name"] = args.model
 
     # Set random seeds
     np.random.seed(42)
@@ -262,27 +452,26 @@ def main(args):
     logger.info("=" * 80)
     logger.info("Configuration:")
     logger.info("=" * 80)
-    logger.info(f"  Data root: {config['data']['data_root']}")
-    logger.info(f"  Resolution: {config['data']['resolution']}")
+    logger.info(f" Data root: {config['data']['data_root']}")
+    logger.info(f" Resolution: {config['data']['resolution']}")
     logger.info(
-        f"  Selected channels: {config['data'].get('selected_channels', 'All 13 channels')}"
+        f" Selected channels: {config['data'].get('selected_channels', 'All 13 channels')}"
     )
-    logger.info(f"  Batch size: {config['training']['batch_size']}")
-    logger.info(f"  Learning rate: {config['training']['learning_rate']}")
-    logger.info(f"  Model: {config['model']['name']}")
-    logger.info(f"  Pretrained: {config['model'].get('pretrained', False)}")
-    logger.info(f"  Dropout: {config['model'].get('dropout', 'default')}")
-    logger.info(f"  Mixed precision: {config['training'].get('use_amp', True)}")
+    logger.info(f" Batch size: {config['training']['batch_size']}")
+    logger.info(f" Learning rate: {config['training']['learning_rate']}")
+    logger.info(f" Model: {config['model']['name']}")
+    logger.info(f" Pretrained: {config['model'].get('pretrained', False)}")
+    logger.info(f" Dropout: {config['model'].get('dropout', 'default')}")
+    logger.info(f" Mixed precision: {config['training'].get('use_amp', True)}")
     logger.info(
-        f"  Gradient accumulation steps: {config['training'].get('gradient_accumulation_steps', 1)}"
+        f" Gradient accumulation steps: {config['training'].get('gradient_accumulation_steps', 1)}"
     )
-    logger.info(f"  Loss type: {config['training'].get('loss_type', 'flare')}")
+    logger.info(f" Loss type: {config['training'].get('loss_type', 'flare')}")
     logger.info("=" * 80)
 
     # Create dataloaders
     logger.info("Creating dataloaders...")
     train_loader, val_loader, test_loader = create_dataloaders(config)
-
     logger.info(f"Train samples: {len(train_loader.dataset)}")
     logger.info(f"Val samples: {len(val_loader.dataset)}")
     logger.info(f"Test samples: {len(test_loader.dataset)}")
@@ -298,7 +487,7 @@ def main(args):
     optimizer = create_optimizer(model, config)
     scheduler = create_scheduler(optimizer, config["training"]["num_epochs"], len(train_loader))
 
-    # Create loss function with class imbalance handling
+    # Create loss function
     loss_fn = create_loss_fn(config)
 
     # Create metrics
@@ -336,18 +525,27 @@ def main(args):
     logger.info(f"Test Loss: {test_loss:.4f}")
     logger.info(f"Test Metrics:")
     for key, val in test_metrics.items():
-        logger.info(f"  {key}: {val:.4f}")
+        logger.info(f" {key}: {val:.4f}")
     logger.info("=" * 80)
-
     logger.info("Training completed!")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Solar Flare Forecasting Training")
+    parser = argparse.ArgumentParser(description="Solar Flare Forecasting Training (2024-2025)")
     parser.add_argument("--config", default="config.yaml", help="Path to config file")
     parser.add_argument("--batch_size", type=int, default=None, help="Override batch size")
     parser.add_argument("--resolution", type=int, default=None, help="Override resolution")
     parser.add_argument("--num_epochs", type=int, default=None, help="Override num epochs")
-
+    parser.add_argument(
+        "--model",
+        type=str,
+        default=None,
+        help=(
+            "Override model name. Supported: alexnet, resnet18/34/50, "
+            "efficientnet_b0/b3/b5/b7, densenet121/161/201, "
+            "mobilenet_v3_small/large, vit_b16/l16, "
+            "swin_t/s/b, cnn_vit_hybrid"
+        ),
+    )
     args = parser.parse_args()
     main(args)
